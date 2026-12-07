@@ -14,7 +14,8 @@ Application source lives here; **credentials and tokens are never committed** (s
 | Path | Purpose |
 |------|---------|
 | `scripts/` | OAuth (`whoop_oauth.py`), API client (`whoop_client.py`), daily sync (`whoop_daily.py`), Telegram (`telegram_send.py`) |
-| `launchd/` | macOS `LaunchAgent` plist templates (later) |
+| `launchd/` | macOS `LaunchAgent` plist (`com.freeemn.nur-whoop-daily.plist`) |
+| `docs/cursor-skill-whoop-daily/` | Cursor skill template (copy to `~/.cursor/skills/`) |
 | `tests/` | Unit tests and fixtures |
 | `docs/` | Extra documentation |
 
@@ -150,9 +151,53 @@ and use that same string in the dashboard. On startup, `whoop_oauth.py` prints t
 
 `offline`, `read:recovery`, `read:sleep`, `read:cycles`, `read:workout`
 
-## Scheduling
+## Scheduling (macOS launchd)
 
-Daily or periodic sync is intended to run via **macOS launchd** (`launchd/` plists, loaded on your Mac). No cloud cron in this repo.
+Template: `launchd/com.freeemn.nur-whoop-daily.plist` — runs **07:30 every day**.
+
+`StartCalendarInterval` uses the **Mac system clock timezone**, not an IANA name in the plist.
+
+- **Recommended:** System Settings → General → Date & Time → Time zone **Europe/Moscow** (or equivalent UTC+3). Then `Hour` 7 / `Minute` 30 = **07:30 MSK**.
+- **If the Mac stays on another zone:** change `Hour` / `Minute` in the plist so the wall-clock trigger matches 07:30 MSK (for example UTC+0 → use 04:30).
+
+Before loading, edit **absolute paths** in the plist if your repo or home directory differs:
+
+- `WorkingDirectory`
+- `.venv/bin/python` in `ProgramArguments`
+- `StandardOutPath` / `StandardErrorPath` → `~/whoop-data/sync.log`
+
+Ensure `~/whoop-data` exists and OAuth/tokens are set up (one-time `whoop_oauth.py`).
+
+**Install**
+
+```bash
+mkdir -p ~/whoop-data
+launchctl bootstrap "gui/$(id -u)" \
+  /Users/husnullinilnur2/PycharmProjects/Nur_Whoop/launchd/com.freeemn.nur-whoop-daily.plist
+```
+
+**Unload**
+
+```bash
+launchctl bootout "gui/$(id -u)" com.freeemn.nur-whoop-daily
+```
+
+**Test without waiting for 07:30**
+
+```bash
+/Users/husnullinilnur2/PycharmProjects/Nur_Whoop/.venv/bin/python \
+  /Users/husnullinilnur2/PycharmProjects/Nur_Whoop/scripts/whoop_daily.py --dry-run
+# or run for real and tail the log:
+/Users/husnullinilnur2/PycharmProjects/Nur_Whoop/.venv/bin/python \
+  /Users/husnullinilnur2/PycharmProjects/Nur_Whoop/scripts/whoop_daily.py
+tail -50 ~/whoop-data/sync.log
+```
+
+No cloud cron in this repo.
+
+### Cursor skill (optional)
+
+Copy `docs/cursor-skill-whoop-daily/SKILL.md` → `~/.cursor/skills/whoop-daily/SKILL.md` so agents read `~/whoop-data/` and do not call the WHOOP API from chat.
 
 ## Dependencies
 

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.freeemn.nur-whoop-daily</string>
+	<key>Comment</key>
+	<string>Nur_Whoop daily sync — StartCalendarInterval uses the Mac system timezone (set to Europe/Moscow for 07:30 MSK).</string>
+	<key>WorkingDirectory</key>
+	<string>/Users/husnullinilnur2/PycharmProjects/Nur_Whoop</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/Users/husnullinilnur2/PycharmProjects/Nur_Whoop/.venv/bin/python</string>
+		<string>scripts/whoop_daily.py</string>
+	</array>
+	<key>StartCalendarInterval</key>
+	<dict>
+		<key>Hour</key>
+		<integer>7</integer>
+		<key>Minute</key>
+		<integer>30</integer>
+	</dict>
+	<key>RunAtLoad</key>
+	<false/>
+	<key>StandardOutPath</key>
+	<string>/Users/husnullinilnur2/whoop-data/sync.log</string>
+	<key>StandardErrorPath</key>
+	<string>/Users/husnullinilnur2/whoop-data/sync.log</string>
+</dict>
+</plist>
