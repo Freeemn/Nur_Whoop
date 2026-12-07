@@ -153,12 +153,12 @@ and use that same string in the dashboard. On startup, `whoop_oauth.py` prints t
 
 ## Scheduling (macOS launchd)
 
-Template: `launchd/com.freeemn.nur-whoop-daily.plist` — runs **07:30 every day**.
+Template: `launchd/com.freeemn.nur-whoop-daily.plist` — runs **12:00 (noon) every day** local Mac time.
 
 `StartCalendarInterval` uses the **Mac system clock timezone**, not an IANA name in the plist.
 
-- **Recommended:** System Settings → General → Date & Time → Time zone **Europe/Moscow** (or equivalent UTC+3). Then `Hour` 7 / `Minute` 30 = **07:30 MSK**.
-- **If the Mac stays on another zone:** change `Hour` / `Minute` in the plist so the wall-clock trigger matches 07:30 MSK (for example UTC+0 → use 04:30).
+- **Recommended:** System Settings → General → Date & Time → Time zone **Europe/Moscow** (or equivalent UTC+3). Then `Hour` 12 / `Minute` 0 = **12:00 noon** on that clock.
+- **If the Mac stays on another zone:** change `Hour` / `Minute` in the plist so the wall-clock trigger matches when you want noon local (plist values always follow the Mac’s system timezone).
 
 Before loading, edit **absolute paths** in the plist if your repo or home directory differs:
 
@@ -182,7 +182,7 @@ launchctl bootstrap "gui/$(id -u)" \
 launchctl bootout "gui/$(id -u)" com.freeemn.nur-whoop-daily
 ```
 
-**Test without waiting for 07:30**
+**Test without waiting for the scheduled run**
 
 ```bash
 /Users/husnullinilnur2/PycharmProjects/Nur_Whoop/.venv/bin/python \
