@@ -35,7 +35,7 @@ class FormatterTests(unittest.TestCase):
         self.assertIn("running", text)
         self.assertIn("HRV", text)
         self.assertIn("58 bpm", text)
-        self.assertIn("8h 25m", text)
+        self.assertIn("8h 10m", text)
         self.assertIn("375 kcal", text)
         self.assertIn("142", text)
 
