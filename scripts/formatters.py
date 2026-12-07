@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import html
 from datetime import date, datetime, timedelta
+from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -336,6 +337,109 @@ def daily_markdown(bundle: dict[str, Any]) -> str:
 
     lines.append("")
     return "\n".join(lines)
+
+
+def cursor_agent_brief(
+    bundle: dict[str, Any],
+    daily_md_path: Path | str,
+    *,
+    dry_run: bool = False,
+) -> str:
+    """Compact markdown for Cursor agents (~2 KB); one screen before full daily file."""
+    day = bundle.get("date", "?")
+    sleep = _main_sleep(bundle.get("sleep") or [])
+    recovery = _main_recovery(bundle.get("recovery") or [])
+    cycle = _main_cycle(bundle.get("cycles") or [])
+    stages = _sleep_stage_summary(sleep)
+    asleep = _sleep_asleep_ms(stages)
+    workouts = _workout_detail_lines(bundle.get("workouts") or [])
+    daily_path = Path(daily_md_path)
+
+    lines: list[str] = []
+    if dry_run:
+        lines.append("> **[dry-run]** Preview only; rerun `whoop_daily` without `--dry-run` for live cache.")
+        lines.append("")
+
+    lines.extend(
+        [
+            f"# WHOOP agent brief — {day} (Europe/Moscow)",
+            "",
+            "Read this file first; open the daily markdown for detail.",
+            "",
+            f"- **MSK day:** {day}",
+            f"- **Full daily:** `{daily_path.expanduser()}`",
+            f"- **Rolling 7d:** `~/whoop-data/rolling-7d.md`",
+            f"- **Raw bundle:** `~/whoop-data/latest.json`",
+            "",
+        ]
+    )
+
+    rec_pct = _recovery_pct(recovery)
+    hrv = _fmt_hrv(_recovery_hrv(recovery))
+    rhr = _recovery_rhr(recovery)
+    rec_line = " · ".join(
+        p
+        for p in (
+            f"score {rec_pct}%" if rec_pct is not None else None,
+            f"HRV {hrv}" if hrv else None,
+            f"RHR {rhr} bpm" if rhr is not None else None,
+        )
+        if p
+    )
+    lines.append(f"**Recovery:** {rec_line or '—'}")
+    lines.append("")
+
+    perf = _sleep_perf(sleep)
+    sleep_bits: list[str] = []
+    if perf is not None:
+        sleep_bits.append(f"performance {perf}%")
+    if asleep is not None:
+        hm = _ms_to_duration_hm(asleep)
+        if hm:
+            sleep_bits.append(f"asleep {hm}")
+    deep = stages.get("total_slow_wave_sleep_time_milli")
+    rem = stages.get("total_rem_sleep_time_milli")
+    if deep is not None:
+        d = _ms_to_duration_hm(deep)
+        if d:
+            sleep_bits.append(f"deep {d}")
+    if rem is not None:
+        r = _ms_to_duration_hm(rem)
+        if r:
+            sleep_bits.append(f"REM {r}")
+    lines.append(f"**Sleep (main night):** {' · '.join(sleep_bits) if sleep_bits else '—'}")
+    lines.append("(RHR lives on recovery, not sleep JSON.)")
+    lines.append("")
+
+    strain = _cycle_strain(cycle)
+    kcal = _cycle_energy_kcal(cycle)
+    day_bits: list[str] = []
+    if strain is not None:
+        day_bits.append(f"strain {strain:.1f}")
+    if kcal is not None:
+        day_bits.append(f"{kcal} kcal")
+    lines.append(
+        f"**Day (physiological cycle):** {' · '.join(day_bits) if day_bits else '—'}"
+    )
+    lines.append("")
+
+    if workouts:
+        lines.append("**Workouts:**")
+        lines.extend(f"- {w}" for w in workouts)
+    else:
+        lines.append("**Workouts:** none recorded")
+    lines.append("")
+
+    lines.append(
+        "_Agent rules: read `~/whoop-data/` only; never call WHOOP API; use self-hosted Mac worker for live files._"
+    )
+    lines.append("")
+
+    text = "\n".join(lines)
+    max_len = 2048
+    if len(text.encode("utf-8")) > max_len:
+        text = text.encode("utf-8")[: max_len - 3].decode("utf-8", errors="ignore") + "..."
+    return text
 
 
 def _parse_utc_instant(raw: str) -> datetime | None:

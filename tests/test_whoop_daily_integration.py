@@ -39,6 +39,33 @@ class WhoopDailyIntegrationTests(unittest.TestCase):
         mock_tg.assert_called_once()
         self.assertIn("2026-12-05", mock_tg.call_args[0][0])
 
+    def test_dry_run_writes_prefixed_brief(self) -> None:
+        anchor = date(2026, 12, 5)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            with (
+                mock.patch.object(daily, "DATA_DIR", root),
+                mock.patch.object(daily, "DAILY_DIR", root / "daily"),
+                mock.patch.object(daily, "LATEST_JSON", root / "latest.json"),
+                mock.patch.object(daily, "ROLLING_MD", root / "rolling-7d.md"),
+                mock.patch.object(daily, "CURSOR_AGENT_BRIEF", root / "cursor-agent-brief.md"),
+                mock.patch.object(daily, "require_oauth_credentials"),
+                mock.patch.object(daily, "fetch_day", return_value=self.bundle),
+                mock.patch.object(daily, "fetch_rolling_bundles", return_value=[self.bundle]),
+                mock.patch.object(daily, "send_message"),
+                mock.patch("builtins.print"),
+            ):
+                daily.run(
+                    anchor=anchor,
+                    week_mode=False,
+                    dry_run=True,
+                    no_telegram=True,
+                )
+            brief = root / "cursor-agent-brief.md"
+            self.assertTrue(brief.is_file())
+            self.assertIn("[dry-run]", brief.read_text())
+            self.assertFalse((root / "daily" / "2026-12-05.md").is_file())
+
     def test_writes_files_when_not_dry_run(self) -> None:
         anchor = date(2026, 12, 5)
         with tempfile.TemporaryDirectory() as tmp:
@@ -48,6 +75,7 @@ class WhoopDailyIntegrationTests(unittest.TestCase):
                 mock.patch.object(daily, "DAILY_DIR", root / "daily"),
                 mock.patch.object(daily, "LATEST_JSON", root / "latest.json"),
                 mock.patch.object(daily, "ROLLING_MD", root / "rolling-7d.md"),
+                mock.patch.object(daily, "CURSOR_AGENT_BRIEF", root / "cursor-agent-brief.md"),
                 mock.patch.object(daily, "require_oauth_credentials"),
                 mock.patch.object(daily, "fetch_day", return_value=self.bundle),
                 mock.patch.object(daily, "fetch_rolling_bundles", return_value=[self.bundle]),
@@ -64,6 +92,9 @@ class WhoopDailyIntegrationTests(unittest.TestCase):
             self.assertIn("67%", md_path.read_text())
             self.assertTrue((root / "latest.json").is_file())
             self.assertTrue((root / "rolling-7d.md").is_file())
+            brief = root / "cursor-agent-brief.md"
+            self.assertTrue(brief.is_file())
+            self.assertIn("67%", brief.read_text())
 
     def test_default_anchor_is_yesterday_msk(self) -> None:
         fake_today = date(2026, 12, 7)

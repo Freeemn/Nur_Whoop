@@ -16,6 +16,7 @@ Application source lives here; **credentials and tokens are never committed** (s
 | `scripts/` | OAuth (`whoop_oauth.py`), API client (`whoop_client.py`), daily sync (`whoop_daily.py`), Telegram (`telegram_send.py`) |
 | `launchd/` | macOS `LaunchAgent` plist (`com.freeemn.nur-whoop-daily.plist`) |
 | `docs/cursor-skill-whoop-daily/` | Cursor skill template (copy to `~/.cursor/skills/`) |
+| `docs/cursor-agent-sport.md` | How Cursor Project «Спорт» reads `~/whoop-data/` (self-hosted Mac) |
 | `tests/` | Unit tests and fixtures |
 | `docs/` | Extra documentation |
 

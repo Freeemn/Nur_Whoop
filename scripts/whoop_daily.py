@@ -20,6 +20,7 @@ DATA_DIR = Path.home() / "whoop-data"
 DAILY_DIR = DATA_DIR / "daily"
 LATEST_JSON = DATA_DIR / "latest.json"
 ROLLING_MD = DATA_DIR / "rolling-7d.md"
+CURSOR_AGENT_BRIEF = DATA_DIR / "cursor-agent-brief.md"
 
 
 def today_msk() -> date:
@@ -67,6 +68,9 @@ def write_outputs(
     daily_text = fmt.daily_markdown(anchor_bundle)
     rolling_text = fmt.rolling_7d_markdown(rolling_bundles)
     latest_text = json.dumps(anchor_bundle, indent=2) + "\n"
+    brief_text = fmt.cursor_agent_brief(
+        anchor_bundle, daily_path, dry_run=dry_run
+    )
 
     if dry_run:
         print(f"[dry-run] would write {daily_path}")
@@ -74,12 +78,16 @@ def write_outputs(
         print(f"[dry-run] would write {LATEST_JSON}")
         print(f"[dry-run] would write {ROLLING_MD}")
         print(rolling_text)
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        CURSOR_AGENT_BRIEF.write_text(brief_text, encoding="utf-8")
+        print(f"[dry-run] wrote {CURSOR_AGENT_BRIEF} (prefixed preview)")
         return
 
     DAILY_DIR.mkdir(parents=True, exist_ok=True)
     daily_path.write_text(daily_text, encoding="utf-8")
     LATEST_JSON.write_text(latest_text, encoding="utf-8")
     ROLLING_MD.write_text(rolling_text, encoding="utf-8")
+    CURSOR_AGENT_BRIEF.write_text(brief_text, encoding="utf-8")
 
 
 def run(

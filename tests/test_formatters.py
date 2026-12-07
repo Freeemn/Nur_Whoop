@@ -54,6 +54,22 @@ class FormatterTests(unittest.TestCase):
         self.assertEqual(fmt._kj_to_kcal(4184.0), 1000)
         self.assertEqual(fmt._ms_to_duration_hm(3900000), "1h 5m")
 
+    def test_cursor_agent_brief_compact(self) -> None:
+        text = fmt.cursor_agent_brief(
+            self.bundle, Path("/Users/me/whoop-data/daily/2026-12-05.md")
+        )
+        self.assertIn("2026-12-05", text)
+        self.assertIn("67%", text)
+        self.assertIn("84%", text)
+        self.assertIn("strain 12.4", text)
+        self.assertIn("running", text)
+        self.assertIn("2026-12-05.md", text)
+        self.assertLess(len(text.encode("utf-8")), 2048)
+        dry = fmt.cursor_agent_brief(
+            self.bundle, "~/whoop-data/daily/2026-12-05.md", dry_run=True
+        )
+        self.assertIn("[dry-run]", dry)
+
     def test_rolling_7d_markdown_table(self) -> None:
         text = fmt.rolling_7d_markdown([self.bundle])
         self.assertIn("rolling 7 days", text)
