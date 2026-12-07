@@ -26,6 +26,11 @@ def today_msk() -> date:
     return datetime.now(MSK).date()
 
 
+def default_anchor_msk() -> date:
+    """MSK calendar day for scheduled runs without --date (prior day digest)."""
+    return today_msk() - timedelta(days=1)
+
+
 def monday_on_or_before(d: date) -> date:
     return d - timedelta(days=d.weekday())
 
@@ -109,7 +114,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument(
         "--date",
         metavar="YYYY-MM-DD",
-        help="MSK calendar day (default: today in Europe/Moscow).",
+        help="MSK calendar day (default: yesterday in Europe/Moscow).",
     )
     parser.add_argument(
         "--week",
@@ -128,7 +133,7 @@ def main(argv: list[str] | None = None) -> None:
     )
     args = parser.parse_args(argv)
 
-    anchor = parse_date_arg(args.date) if args.date else today_msk()
+    anchor = parse_date_arg(args.date) if args.date else default_anchor_msk()
     try:
         run(
             anchor=anchor,

@@ -65,6 +65,25 @@ class WhoopDailyIntegrationTests(unittest.TestCase):
             self.assertTrue((root / "latest.json").is_file())
             self.assertTrue((root / "rolling-7d.md").is_file())
 
+    def test_default_anchor_is_yesterday_msk(self) -> None:
+        fake_today = date(2026, 12, 7)
+        with mock.patch.object(daily, "today_msk", return_value=fake_today):
+            self.assertEqual(daily.default_anchor_msk(), date(2026, 12, 6))
+
+    def test_main_without_date_uses_default_anchor(self) -> None:
+        fake_anchor = date(2026, 12, 6)
+        with (
+            mock.patch.object(daily, "default_anchor_msk", return_value=fake_anchor),
+            mock.patch.object(daily, "run") as mock_run,
+        ):
+            daily.main([])
+        mock_run.assert_called_once_with(
+            anchor=fake_anchor,
+            week_mode=False,
+            dry_run=False,
+            no_telegram=False,
+        )
+
     def test_week_mode_sends_second_message(self) -> None:
         anchor = date(2026, 12, 3)
         week_payload = {

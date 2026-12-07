@@ -124,7 +124,7 @@ python scripts/telegram_send.py "hello <b>WHOOP</b>" --dry-run
 ### Daily summary
 
 Writes `~/whoop-data/daily/YYYY-MM-DD.md`, `~/whoop-data/latest.json`, and `~/whoop-data/rolling-7d.md`.  
-Calendar day is **Europe/Moscow**. On **Sunday** (or with `--week`), also sends a Mon–Sun table to Telegram.
+Calendar day is **Europe/Moscow**. Without `--date`, the anchor day is **yesterday MSK** (typical noon digest for the prior day). On **Sunday** (or with `--week`), also sends a Mon–Sun table to Telegram.
 
 ```bash
 python scripts/whoop_daily.py --dry-run
