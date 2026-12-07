@@ -11,7 +11,7 @@
 	<key>ProgramArguments</key>
 	<array>
 		<string>/Users/husnullinilnur2/PycharmProjects/Nur_Whoop/.venv/bin/python</string>
-		<string>scripts/whoop_daily.py</string>
+		<string>/Users/husnullinilnur2/PycharmProjects/Nur_Whoop/scripts/whoop_daily.py</string>
 	</array>
 	<key>StartCalendarInterval</key>
 	<dict>

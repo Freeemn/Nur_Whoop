@@ -170,15 +170,22 @@ Ensure `~/whoop-data` exists and OAuth/tokens are set up (one-time `whoop_oauth.
 
 **Install**
 
+`ProgramArguments` must use **absolute** paths to both `python` and `whoop_daily.py` (see template plist).
+
 ```bash
 mkdir -p ~/whoop-data
-launchctl bootstrap "gui/$(id -u)" \
-  /Users/husnullinilnur2/PycharmProjects/Nur_Whoop/launchd/com.freeemn.nur-whoop-daily.plist
+PLIST=/Users/husnullinilnur2/PycharmProjects/Nur_Whoop/launchd/com.freeemn.nur-whoop-daily.plist
+# If reinstalling: bootstrap fails with "Input/output error" when the job is already loaded
+launchctl bootout "gui/$(id -u)" "$PLIST" 2>/dev/null || true
+launchctl bootstrap "gui/$(id -u)" "$PLIST"
 ```
 
 **Unload**
 
 ```bash
+PLIST=/Users/husnullinilnur2/PycharmProjects/Nur_Whoop/launchd/com.freeemn.nur-whoop-daily.plist
+launchctl bootout "gui/$(id -u)" "$PLIST"
+# or by label:
 launchctl bootout "gui/$(id -u)" com.freeemn.nur-whoop-daily
 ```
 
