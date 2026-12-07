@@ -1,0 +1,69 @@
+{
+  "date": "2026-12-05",
+  "timezone": "Europe/Moscow",
+  "window_utc": {
+    "start": "2026-12-04T21:00:00.000Z",
+    "end": "2026-12-05T21:00:00.000Z"
+  },
+  "sleep": [
+    {
+      "id": "sleep-uuid-1",
+      "nap": false,
+      "score_state": "SCORED",
+      "start": "2026-12-04T22:00:00.000Z",
+      "end": "2026-12-05T06:30:00.000Z",
+      "score": {
+        "sleep_performance_percentage": 84,
+        "sleep_efficiency_percentage": 92.2,
+        "respiratory_rate": 14.5,
+        "stage_summary": {
+          "total_light_sleep_time_milli": 18000000,
+          "total_slow_wave_sleep_time_milli": 4650000,
+          "total_rem_sleep_time_milli": 6750000,
+          "total_awake_time_milli": 2490000,
+          "total_in_bed_time_milli": 31800000
+        }
+      }
+    }
+  ],
+  "recovery": [
+    {
+      "cycle_id": 1,
+      "score_state": "SCORED",
+      "created_at": "2026-12-05T07:00:00.000Z",
+      "score": {
+        "recovery_score": 67,
+        "resting_heart_rate": 58,
+        "hrv_rmssd_milli": 42.5,
+        "spo2_percentage": 96.5
+      }
+    }
+  ],
+  "cycles": [
+    {
+      "id": 99,
+      "end": "2026-12-05T21:00:00.000Z",
+      "score_state": "SCORED",
+      "score": {
+        "strain": 12.4,
+        "kilojoule": 8360.0,
+        "average_heart_rate": 72,
+        "max_heart_rate": 155
+      }
+    }
+  ],
+  "workouts": [
+    {
+      "sport_name": "running",
+      "start": "2026-12-05T16:00:00.000Z",
+      "end": "2026-12-05T17:05:00.000Z",
+      "score_state": "SCORED",
+      "score": {
+        "strain": 8.2,
+        "average_heart_rate": 142,
+        "max_heart_rate": 168,
+        "kilojoule": 1569.34
+      }
+    }
+  ]
+}

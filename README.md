@@ -5,17 +5,204 @@ for personal summaries (optional Telegram, local files).
 
 This repository hosts the **privacy policy** required for the WHOOP OAuth app:
 
-- [Privacy Policy](https://ВАШ_USERNAME.github.io/whoop-personal-sync/privacy.html)
+- [Privacy Policy](https://freeemn.github.io/Nur_Whoop/privacy.html) (root `privacy.html` for GitHub Pages)
 
-Application source and credentials are **not** stored in this repo.
+Application source lives here; **credentials and tokens are never committed** (see `.env.example`, `.gitignore`).
+
+## Layout (scaffold)
+
+| Path | Purpose |
+|------|---------|
+| `scripts/` | OAuth (`whoop_oauth.py`), API client (`whoop_client.py`), daily sync (`whoop_daily.py`), Telegram (`telegram_send.py`) |
+| `launchd/` | macOS `LaunchAgent` plist (`com.freeemn.nur-whoop-daily.plist`) |
+| `docs/cursor-skill-whoop-daily/` | Cursor skill template (copy to `~/.cursor/skills/`) |
+| `tests/` | Unit tests and fixtures |
+| `docs/` | Extra documentation |
+
+**Local data (not in git):**
+
+- Data directory: `~/whoop-data/`
+- Config directory: `~/.config/whoop/`
+- Timezone for summaries: `Europe/Moscow`
+
+Credentials are read from the **first file that exists** (search order):
+
+1. `WHOOP_ENV_FILE` — explicit path
+2. `<repo>/.whoop/env` — repo-local; gitignored; use when the Cursor agent cannot see `~/.config/whoop/`
+3. `~/.config/whoop/env`, then `~/.config/whoop/.env`
+
+**Home config (normal Terminal):**
+
+```bash
+mkdir -p ~/.config/whoop
+chmod 700 ~/.config/whoop
+cat > ~/.config/whoop/env <<'EOF'
+WHOOP_CLIENT_ID=your_client_id
+WHOOP_CLIENT_SECRET=your_client_secret
+TELEGRAM_BOT_TOKEN=your_bot_token
+TELEGRAM_CHAT_ID=your_chat_id
+EOF
+chmod 600 ~/.config/whoop/env
+```
+
+**Agent / repo-local copy** (never commit; `.whoop/` is in `.gitignore`):
+
+```bash
+mkdir -p /Users/husnullinilnur2/PycharmProjects/Nur_Whoop/.whoop
+cp ~/.config/whoop/env /Users/husnullinilnur2/PycharmProjects/Nur_Whoop/.whoop/env
+chmod 600 /Users/husnullinilnur2/PycharmProjects/Nur_Whoop/.whoop/env
+```
+
+Use plain `KEY=value` lines in `env` files — not `export KEY=value`, no UTF-8 BOM, both keys non-empty.
+
+Use plain `KEY=value` lines — not `export KEY=value`, no UTF-8 BOM, and both `WHOOP_CLIENT_ID` and `WHOOP_CLIENT_SECRET` must be non-empty.
+
+Shell variables `WHOOP_CLIENT_ID` / `WHOOP_CLIENT_SECRET` override the file. `.env.example` in the repo is a reminder only (not read automatically).
+
+**Troubleshoot “credentials are not configured”** (prints no secret values):
+
+```bash
+python -m scripts.whoop_client --check-env
+```
+
+Shows `home=`, `env_file_used`, and every candidate path with `exists=true/false`.
+
+### One-time OAuth
+
+From the repo root (venv activated):
+
+```bash
+python scripts/whoop_oauth.py
+```
+
+This starts a local callback on `http://127.0.0.1:8765/callback`, opens the WHOOP authorize page, exchanges the code, and writes `~/.config/whoop/tokens.json` (`chmod 600`). Re-run only if you revoke access or delete tokens.
+
+After that, scheduled sync uses **refresh token** only (`whoop_client.refresh_access_token`); you do not need the browser again until tokens are invalid.
+
+### Verify API access
+
+```bash
+python -m scripts.whoop_client --probe
+```
+
+Calls `GET /developer/v2/cycle?limit=1` (scope `read:cycles`) and prints a one-line summary.
+
+### Telegram bot (optional)
+
+1. In [@BotFather](https://t.me/BotFather), `/newbot` → copy the **bot token**.
+2. Open your bot in Telegram and tap **Start** (`/start`) so it may message you.
+3. **Chat ID** — message the bot, then open  
+   `https://api.telegram.org/bot<TOKEN>/getUpdates` and read `message.chat.id`  
+   (or use [@userinfobot](https://t.me/userinfobot) in the same chat if you prefer).
+
+Add to `~/.config/whoop/env` or `.whoop/env` (never commit):
+
+```bash
+TELEGRAM_BOT_TOKEN=...
+TELEGRAM_CHAT_ID=...
+```
+
+Dry-run (prints HTML to stdout, no HTTP to Telegram):
+
+```bash
+python scripts/telegram_send.py "hello <b>WHOOP</b>" --dry-run
+```
+
+### Daily summary
+
+Writes `~/whoop-data/daily/YYYY-MM-DD.md`, `~/whoop-data/latest.json`, and `~/whoop-data/rolling-7d.md`.  
+Calendar day is **Europe/Moscow**. On **Sunday** (or with `--week`), also sends a Mon–Sun table to Telegram.
+
+```bash
+python scripts/whoop_daily.py --dry-run
+python scripts/whoop_daily.py --no-telegram
+python scripts/whoop_daily.py --date 2026-12-05 --week
+```
+
+**Metrics in summaries** (from [WHOOP API v2](https://developer.whoop.com/api/) `score` when `score_state` is `SCORED`; omitted if pending/unscorable):
+
+| Area | Fields used |
+|------|-------------|
+| Recovery | `recovery_score`, `hrv_rmssd_milli`, `resting_heart_rate`, optional `spo2_percentage` / `skin_temp_celsius` (4.0) |
+| Sleep | `sleep_performance_percentage`, `stage_summary` (asleep / deep SWS / REM), `respiratory_rate`, `sleep_efficiency_percentage` |
+| Day | Physiological **cycle** in the MSK window: `strain`, `kilojoule` → kcal (÷ 4.184), `average_heart_rate`, `max_heart_rate` — not always equal to calendar midnight–midnight |
+| Workouts | `sport_name`, start–end duration, `strain`, HR, `kilojoule` → kcal |
+
+**Not in API:** heart rate *during sleep* as a separate sleep field — WHOOP publishes **RHR on recovery** tied to that sleep/cycle. Distance/elevation on workouts appear only when WHOOP records them (often `null`).
 
 ## WHOOP OAuth app
 
 | Setting | Value |
 |---------|--------|
-| Privacy Policy URL | `https://ВАШ_USERNAME.github.io/whoop-personal-sync/privacy.html` |
+| Privacy Policy URL | `https://freeemn.github.io/Nur_Whoop/privacy.html` |
 | Redirect URI | `http://127.0.0.1:8765/callback` |
+
+In the [WHOOP Developer Dashboard](https://developer.whoop.com/), add a **Redirect URL** that matches **exactly** (character for character):
+
+`http://127.0.0.1:8765/callback`
+
+Common OAuth error `redirect_uri does not match pre-registered URLs` means the dashboard entry differs from what the script sends. **`127.0.0.1` is not the same as `localhost`** — if the dashboard has `http://localhost:8765/callback`, either change it to `127.0.0.1` or set in `.whoop/env`:
+
+`WHOOP_REDIRECT_URI=http://localhost:8765/callback`
+
+and use that same string in the dashboard. On startup, `whoop_oauth.py` prints the `redirect_uri` in use so you can copy it into WHOOP.
 
 ## Scopes
 
 `offline`, `read:recovery`, `read:sleep`, `read:cycles`, `read:workout`
+
+## Scheduling (macOS launchd)
+
+Template: `launchd/com.freeemn.nur-whoop-daily.plist` — runs **07:30 every day**.
+
+`StartCalendarInterval` uses the **Mac system clock timezone**, not an IANA name in the plist.
+
+- **Recommended:** System Settings → General → Date & Time → Time zone **Europe/Moscow** (or equivalent UTC+3). Then `Hour` 7 / `Minute` 30 = **07:30 MSK**.
+- **If the Mac stays on another zone:** change `Hour` / `Minute` in the plist so the wall-clock trigger matches 07:30 MSK (for example UTC+0 → use 04:30).
+
+Before loading, edit **absolute paths** in the plist if your repo or home directory differs:
+
+- `WorkingDirectory`
+- `.venv/bin/python` in `ProgramArguments`
+- `StandardOutPath` / `StandardErrorPath` → `~/whoop-data/sync.log`
+
+Ensure `~/whoop-data` exists and OAuth/tokens are set up (one-time `whoop_oauth.py`).
+
+**Install**
+
+```bash
+mkdir -p ~/whoop-data
+launchctl bootstrap "gui/$(id -u)" \
+  /Users/husnullinilnur2/PycharmProjects/Nur_Whoop/launchd/com.freeemn.nur-whoop-daily.plist
+```
+
+**Unload**
+
+```bash
+launchctl bootout "gui/$(id -u)" com.freeemn.nur-whoop-daily
+```
+
+**Test without waiting for 07:30**
+
+```bash
+/Users/husnullinilnur2/PycharmProjects/Nur_Whoop/.venv/bin/python \
+  /Users/husnullinilnur2/PycharmProjects/Nur_Whoop/scripts/whoop_daily.py --dry-run
+# or run for real and tail the log:
+/Users/husnullinilnur2/PycharmProjects/Nur_Whoop/.venv/bin/python \
+  /Users/husnullinilnur2/PycharmProjects/Nur_Whoop/scripts/whoop_daily.py
+tail -50 ~/whoop-data/sync.log
+```
+
+No cloud cron in this repo.
+
+### Cursor skill (optional)
+
+Copy `docs/cursor-skill-whoop-daily/SKILL.md` → `~/.cursor/skills/whoop-daily/SKILL.md` so agents read `~/whoop-data/` and do not call the WHOOP API from chat.
+
+## Dependencies
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```

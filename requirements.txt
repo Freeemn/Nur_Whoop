@@ -1,0 +1,5 @@
+# Minimal deps for WHOOP API HTTP + optional Telegram later.
+requests>=2.32.0,<3
+
+# Optional (install when implementing bot):
+# python-telegram-bot>=21.0,<22
