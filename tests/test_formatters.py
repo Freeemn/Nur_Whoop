@@ -33,12 +33,26 @@ class FormatterTests(unittest.TestCase):
         self.assertIn("84%", text)
         self.assertIn("12.4", text)
         self.assertIn("running", text)
+        self.assertIn("HRV", text)
+        self.assertIn("58 bpm", text)
+        self.assertIn("8h 25m", text)
+        self.assertIn("375 kcal", text)
+        self.assertIn("142", text)
 
     def test_daily_html_escapes_and_structure(self) -> None:
         text = fmt.daily_html(self.bundle)
         self.assertIn("<b>WHOOP 2026-12-05</b>", text)
-        self.assertIn("Recovery 67%", text)
+        self.assertIn("<b>Recovery</b>", text)
+        self.assertIn("67%", text)
+        self.assertIn("HRV", text)
+        self.assertIn("<b>Sleep</b>", text)
+        self.assertIn("deep", text)
+        self.assertIn("1h 5m", text)
         self.assertNotIn("<script", text)
+
+    def test_workout_and_kj_conversion_helpers(self) -> None:
+        self.assertEqual(fmt._kj_to_kcal(4184.0), 1000)
+        self.assertEqual(fmt._ms_to_duration_hm(3900000), "1h 5m")
 
     def test_rolling_7d_markdown_table(self) -> None:
         text = fmt.rolling_7d_markdown([self.bundle])

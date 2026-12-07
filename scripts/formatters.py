@@ -8,6 +8,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 MSK = ZoneInfo("Europe/Moscow")
+KJ_PER_KCAL = 4.184
 
 
 def _main_sleep(sleeps: list[dict[str, Any]]) -> dict[str, Any] | None:
@@ -26,12 +27,61 @@ def _main_recovery(recoveries: list[dict[str, Any]]) -> dict[str, Any] | None:
     return max(pool, key=lambda r: r.get("created_at") or "")
 
 
+def _main_cycle(cycles: list[dict[str, Any]]) -> dict[str, Any] | None:
+    if not cycles:
+        return None
+    return max(cycles, key=lambda c: c.get("end") or "")
+
+
+def _ms_to_duration_hm(ms: int | float | None) -> str | None:
+    if ms is None:
+        return None
+    total_min = int(round(float(ms) / 60_000))
+    hours, minutes = divmod(total_min, 60)
+    if hours and minutes:
+        return f"{hours}h {minutes}m"
+    if hours:
+        return f"{hours}h"
+    return f"{minutes}m"
+
+
+def _kj_to_kcal(kilojoule: float | None) -> int | None:
+    if kilojoule is None:
+        return None
+    return int(round(float(kilojoule) / KJ_PER_KCAL))
+
+
+def _duration_between(start: str | None, end: str | None) -> str | None:
+    start_dt = _parse_utc_instant(str(start or ""))
+    end_dt = _parse_utc_instant(str(end or ""))
+    if not start_dt or not end_dt or end_dt <= start_dt:
+        return None
+    delta_ms = (end_dt - start_dt).total_seconds() * 1000
+    return _ms_to_duration_hm(delta_ms)
+
+
 def _recovery_pct(recovery: dict[str, Any] | None) -> int | None:
     if not recovery:
         return None
     score = recovery.get("score") or {}
     val = score.get("recovery_score")
     return int(val) if val is not None else None
+
+
+def _recovery_hrv(recovery: dict[str, Any] | None) -> float | None:
+    if not recovery:
+        return None
+    score = recovery.get("score") or {}
+    val = score.get("hrv_rmssd_milli")
+    return float(val) if val is not None else None
+
+
+def _recovery_rhr(recovery: dict[str, Any] | None) -> int | None:
+    if not recovery:
+        return None
+    score = recovery.get("score") or {}
+    val = score.get("resting_heart_rate")
+    return int(round(val)) if val is not None else None
 
 
 def _sleep_perf(sleep: dict[str, Any] | None) -> int | None:
@@ -42,26 +92,88 @@ def _sleep_perf(sleep: dict[str, Any] | None) -> int | None:
     return int(val) if val is not None else None
 
 
-def _strain_day(cycles: list[dict[str, Any]]) -> float | None:
-    if not cycles:
+def _sleep_stage_summary(sleep: dict[str, Any] | None) -> dict[str, Any]:
+    if not sleep:
+        return {}
+    score = sleep.get("score") or {}
+    stages = score.get("stage_summary")
+    return stages if isinstance(stages, dict) else {}
+
+
+def _sleep_asleep_ms(stages: dict[str, Any]) -> int | None:
+    if not stages:
         return None
-    cycle = max(cycles, key=lambda c: c.get("end") or "")
+    keys = (
+        "total_light_sleep_time_milli",
+        "total_slow_wave_sleep_time_milli",
+        "total_rem_sleep_time_milli",
+    )
+    if not any(stages.get(k) is not None for k in keys):
+        return None
+    total = sum(int(stages.get(k) or 0) for k in keys)
+    return total if total > 0 else None
+
+
+def _cycle_strain(cycle: dict[str, Any] | None) -> float | None:
+    if not cycle:
+        return None
     score = cycle.get("score") or {}
     val = score.get("strain")
     return float(val) if val is not None else None
 
 
-def _workout_lines(workouts: list[dict[str, Any]]) -> list[str]:
+def _cycle_energy_kcal(cycle: dict[str, Any] | None) -> int | None:
+    if not cycle:
+        return None
+    score = cycle.get("score") or {}
+    return _kj_to_kcal(score.get("kilojoule"))
+
+
+def _cycle_hr(cycle: dict[str, Any] | None) -> tuple[int | None, int | None]:
+    if not cycle:
+        return None, None
+    score = cycle.get("score") or {}
+    avg = score.get("average_heart_rate")
+    mx = score.get("max_heart_rate")
+    avg_i = int(round(avg)) if avg is not None else None
+    mx_i = int(round(mx)) if mx is not None else None
+    return avg_i, mx_i
+
+
+def _workout_detail_lines(workouts: list[dict[str, Any]]) -> list[str]:
     lines: list[str] = []
     for w in sorted(workouts, key=lambda x: x.get("start") or ""):
         sport = w.get("sport_name") or "activity"
         score = w.get("score") or {}
+        parts: list[str] = [sport]
+        duration = _duration_between(w.get("start"), w.get("end"))
+        if duration:
+            parts.append(duration)
         strain = score.get("strain")
         if strain is not None:
-            lines.append(f"{sport} (strain {strain:.1f})")
-        else:
-            lines.append(str(sport))
+            parts.append(f"strain {float(strain):.1f}")
+        avg_hr = score.get("average_heart_rate")
+        max_hr = score.get("max_heart_rate")
+        if avg_hr is not None or max_hr is not None:
+            hr_bits: list[str] = []
+            if avg_hr is not None:
+                hr_bits.append(f"avg {int(round(avg_hr))}")
+            if max_hr is not None:
+                hr_bits.append(f"max {int(round(max_hr))}")
+            parts.append(" ".join(hr_bits) + " bpm")
+        kcal = _kj_to_kcal(score.get("kilojoule"))
+        if kcal is not None:
+            parts.append(f"{kcal} kcal")
+        if len(parts) == 1 and w.get("score_state") not in (None, "SCORED"):
+            parts.append(f"({w.get('score_state', 'no score')})")
+        lines.append(" · ".join(parts))
     return lines
+
+
+def _fmt_hrv(ms: float | None) -> str | None:
+    if ms is None:
+        return None
+    return f"{ms:.0f} ms" if ms >= 10 else f"{ms:.1f} ms"
 
 
 def daily_html(bundle: dict[str, Any]) -> str:
@@ -69,22 +181,69 @@ def daily_html(bundle: dict[str, Any]) -> str:
     day = html.escape(str(bundle.get("date", "?")))
     sleep = _main_sleep(bundle.get("sleep") or [])
     recovery = _main_recovery(bundle.get("recovery") or [])
-    rec = _recovery_pct(recovery)
-    perf = _sleep_perf(sleep)
-    strain = _strain_day(bundle.get("cycles") or [])
-    workouts = _workout_lines(bundle.get("workouts") or [])
+    cycle = _main_cycle(bundle.get("cycles") or [])
+    stages = _sleep_stage_summary(sleep)
+    asleep = _sleep_asleep_ms(stages)
 
     parts = [f"<b>WHOOP {day}</b> (MSK)"]
-    metrics: list[str] = []
-    if rec is not None:
-        metrics.append(f"Recovery {rec}%")
-    if perf is not None:
-        metrics.append(f"Sleep {perf}%")
-    if strain is not None:
-        metrics.append(f"Strain {strain:.1f}")
-    if metrics:
-        parts.append(html.escape(" · ".join(metrics)))
 
+    rec_bits: list[str] = []
+    rec_pct = _recovery_pct(recovery)
+    if rec_pct is not None:
+        rec_bits.append(f"{rec_pct}%")
+    hrv = _fmt_hrv(_recovery_hrv(recovery))
+    if hrv:
+        rec_bits.append(f"HRV {hrv}")
+    rhr = _recovery_rhr(recovery)
+    if rhr is not None:
+        rec_bits.append(f"RHR {rhr} bpm")
+    if rec_bits:
+        parts.append("<b>Recovery</b>")
+        parts.append(html.escape(" · ".join(rec_bits)))
+
+    sleep_bits: list[str] = []
+    perf = _sleep_perf(sleep)
+    if perf is not None:
+        sleep_bits.append(f"{perf}%")
+    if asleep is not None:
+        hm = _ms_to_duration_hm(asleep)
+        if hm:
+            sleep_bits.append(f"{hm} asleep")
+    deep = stages.get("total_slow_wave_sleep_time_milli")
+    rem = stages.get("total_rem_sleep_time_milli")
+    if deep is not None:
+        d = _ms_to_duration_hm(deep)
+        if d:
+            sleep_bits.append(f"deep {d}")
+    if rem is not None:
+        r = _ms_to_duration_hm(rem)
+        if r:
+            sleep_bits.append(f"REM {r}")
+    score = (sleep or {}).get("score") or {}
+    rr = score.get("respiratory_rate")
+    if rr is not None:
+        sleep_bits.append(f"RR {float(rr):.1f}")
+    if sleep_bits:
+        parts.append("<b>Sleep</b>")
+        parts.append(html.escape(" · ".join(sleep_bits)))
+
+    day_bits: list[str] = []
+    strain = _cycle_strain(cycle)
+    if strain is not None:
+        day_bits.append(f"strain {strain:.1f}")
+    kcal = _cycle_energy_kcal(cycle)
+    if kcal is not None:
+        day_bits.append(f"{kcal} kcal")
+    avg_hr, max_hr = _cycle_hr(cycle)
+    if avg_hr is not None:
+        day_bits.append(f"avg {avg_hr} bpm")
+    if max_hr is not None:
+        day_bits.append(f"max {max_hr} bpm")
+    if day_bits:
+        parts.append("<b>Day</b> (physiological cycle)")
+        parts.append(html.escape(" · ".join(day_bits)))
+
+    workouts = _workout_detail_lines(bundle.get("workouts") or [])
     if workouts:
         parts.append("<b>Workouts</b>")
         parts.extend(html.escape(line) for line in workouts)
@@ -99,20 +258,74 @@ def daily_markdown(bundle: dict[str, Any]) -> str:
     day = bundle.get("date", "?")
     sleep = _main_sleep(bundle.get("sleep") or [])
     recovery = _main_recovery(bundle.get("recovery") or [])
-    rec = _recovery_pct(recovery)
-    perf = _sleep_perf(sleep)
-    strain = _strain_day(bundle.get("cycles") or [])
-    workouts = _workout_lines(bundle.get("workouts") or [])
+    cycle = _main_cycle(bundle.get("cycles") or [])
+    stages = _sleep_stage_summary(sleep)
+    asleep = _sleep_asleep_ms(stages)
+    workouts = _workout_detail_lines(bundle.get("workouts") or [])
 
     lines = [f"# WHOOP {day} (Europe/Moscow)", ""]
-    if rec is not None:
-        lines.append(f"- Recovery: **{rec}%**")
+
+    lines.append("## Recovery")
+    rec_pct = _recovery_pct(recovery)
+    if rec_pct is not None:
+        lines.append(f"- Score: **{rec_pct}%**")
+    hrv = _recovery_hrv(recovery)
+    if hrv is not None:
+        lines.append(f"- HRV (RMSSD): **{_fmt_hrv(hrv)}**")
+    rhr = _recovery_rhr(recovery)
+    if rhr is not None:
+        lines.append(f"- Resting heart rate: **{rhr} bpm**")
+    rec_score = (recovery or {}).get("score") or {}
+    if rec_score.get("spo2_percentage") is not None:
+        lines.append(f"- SpO₂: **{float(rec_score['spo2_percentage']):.1f}%**")
+    if rec_pct is None and hrv is None and rhr is None:
+        lines.append("- _No scored recovery in window._")
+
+    lines.append("")
+    lines.append("## Sleep (main night)")
+    perf = _sleep_perf(sleep)
     if perf is not None:
-        lines.append(f"- Sleep performance: **{perf}%**")
+        lines.append(f"- Performance: **{perf}%**")
+    if asleep is not None:
+        lines.append(f"- Time asleep: **{_ms_to_duration_hm(asleep)}**")
+    if stages.get("total_slow_wave_sleep_time_milli") is not None:
+        lines.append(
+            f"- Deep (SWS): **{_ms_to_duration_hm(stages['total_slow_wave_sleep_time_milli'])}**"
+        )
+    if stages.get("total_rem_sleep_time_milli") is not None:
+        lines.append(
+            f"- REM: **{_ms_to_duration_hm(stages['total_rem_sleep_time_milli'])}**"
+        )
+    sleep_score = (sleep or {}).get("score") or {}
+    if sleep_score.get("respiratory_rate") is not None:
+        lines.append(
+            f"- Respiratory rate: **{float(sleep_score['respiratory_rate']):.1f}** /min"
+        )
+    if sleep_score.get("sleep_efficiency_percentage") is not None:
+        lines.append(
+            f"- Efficiency: **{float(sleep_score['sleep_efficiency_percentage']):.0f}%**"
+        )
+    if perf is None and asleep is None:
+        lines.append("- _No scored main sleep in window._")
+    lines.append(
+        "- RHR during sleep: see **Recovery** (WHOOP exposes RHR on recovery, not sleep)."
+    )
+
+    lines.append("")
+    lines.append("## Day (physiological cycle)")
+    strain = _cycle_strain(cycle)
     if strain is not None:
-        lines.append(f"- Day strain: **{strain:.1f}**")
-    if not any(x.startswith("- Recovery") or x.startswith("- Sleep") for x in lines):
-        lines.append("- _No scored recovery/sleep in window._")
+        lines.append(f"- Strain: **{strain:.1f}**")
+    kcal = _cycle_energy_kcal(cycle)
+    if kcal is not None:
+        lines.append(f"- Energy: **{kcal} kcal** (from cycle kilojoules)")
+    avg_hr, max_hr = _cycle_hr(cycle)
+    if avg_hr is not None:
+        lines.append(f"- Average HR: **{avg_hr} bpm**")
+    if max_hr is not None:
+        lines.append(f"- Max HR: **{max_hr} bpm**")
+    if strain is None and kcal is None:
+        lines.append("- _No scored cycle in MSK window._")
 
     lines.append("")
     lines.append("## Workouts")
@@ -167,6 +380,10 @@ def _metric_cell(val: int | float | None, *, suffix: str = "") -> str:
     return f"{val}{suffix}"
 
 
+def _strain_day(cycles: list[dict[str, Any]]) -> float | None:
+    return _cycle_strain(_main_cycle(cycles))
+
+
 def week_html(week_bundle: dict[str, Any]) -> str:
     """Extended Mon–Sun table for Telegram (HTML)."""
     start_s = week_bundle.get("start")
@@ -204,7 +421,12 @@ def rolling_7d_markdown(bundles: list[dict[str, Any]]) -> str:
     if not bundles:
         return "# WHOOP rolling 7 days\n\n_No data._\n"
     anchor = bundles[-1].get("date", "?")
-    lines = [f"# WHOOP rolling 7 days (through {anchor})", "", "| Date | Recovery | Sleep | Strain |", "| --- | ---: | ---: | ---: |"]
+    lines = [
+        f"# WHOOP rolling 7 days (through {anchor})",
+        "",
+        "| Date | Recovery | Sleep | Strain |",
+        "| --- | ---: | ---: | ---: |",
+    ]
     for bundle in bundles:
         day = bundle.get("date", "?")
         sleep = _main_sleep(bundle.get("sleep") or [])

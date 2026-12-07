@@ -118,6 +118,17 @@ python scripts/whoop_daily.py --no-telegram
 python scripts/whoop_daily.py --date 2026-12-05 --week
 ```
 
+**Metrics in summaries** (from [WHOOP API v2](https://developer.whoop.com/api/) `score` when `score_state` is `SCORED`; omitted if pending/unscorable):
+
+| Area | Fields used |
+|------|-------------|
+| Recovery | `recovery_score`, `hrv_rmssd_milli`, `resting_heart_rate`, optional `spo2_percentage` / `skin_temp_celsius` (4.0) |
+| Sleep | `sleep_performance_percentage`, `stage_summary` (asleep / deep SWS / REM), `respiratory_rate`, `sleep_efficiency_percentage` |
+| Day | Physiological **cycle** in the MSK window: `strain`, `kilojoule` → kcal (÷ 4.184), `average_heart_rate`, `max_heart_rate` — not always equal to calendar midnight–midnight |
+| Workouts | `sport_name`, start–end duration, `strain`, HR, `kilojoule` → kcal |
+
+**Not in API:** heart rate *during sleep* as a separate sleep field — WHOOP publishes **RHR on recovery** tied to that sleep/cycle. Distance/elevation on workouts appear only when WHOOP records them (often `null`).
+
 ## WHOOP OAuth app
 
 | Setting | Value |
