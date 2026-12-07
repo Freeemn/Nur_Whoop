@@ -89,11 +89,24 @@ Calls `GET /developer/v2/cycle?limit=1` (scope `read:cycles`) and prints a one-l
 
 ### Telegram bot (optional)
 
-1. In [@BotFather](https://t.me/BotFather), `/newbot` → copy the **bot token**.
-2. Open your bot in Telegram and tap **Start** (`/start`) so it may message you.
-3. **Chat ID** — message the bot, then open  
-   `https://api.telegram.org/bot<TOKEN>/getUpdates` and read `message.chat.id`  
-   (or use [@userinfobot](https://t.me/userinfobot) in the same chat if you prefer).
+1. In [@BotFather](https://t.me/BotFather), `/newbot` → copy the **bot token** (`TELEGRAM_BOT_TOKEN`).
+2. Decide **where** summaries should arrive:
+   - **Личный чат с ботом:** откройте бота → **Start** (`/start`). В `getUpdates` будет `message.chat.id` — положительное число (user id).
+   - **Канал или супергруппа:** добавьте бота **администратором** (для канала — с правом публиковать). Напишите любое сообщение в канал/группу или перешлите пост боту. В `getUpdates` смотрите `channel_post.chat.id` или `message.chat.id` — обычно **`-100…`** (13+ цифр с минусом).
+3. Скрипты передают `chat_id` в API **как число**, не как `@username`. Строка вида `@mychannel` **не поддерживается** — нужен numeric id из `getUpdates`.
+4. Узнать id без сторонних ботов (подставьте свой токен локально, токен в лог не копируйте):
+
+```bash
+# токен из env-файла, не печатая его:
+set -a && source <(grep -E '^TELEGRAM_' .whoop/env) && set +a
+curl -s "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/getMe" | python3 -m json.tool
+curl -s "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/getUpdates" | python3 -m json.tool
+# ищите "chat": { "id": … } в message или channel_post
+```
+
+Если `getUpdates` пустой — сначала `/start` (личный чат) или сообщение в канале с ботом-админом, затем снова `getUpdates`.
+
+**Ошибка `Bad Request: chat not found`:** токен обычно верный (иначе чаще `401`), а `TELEGRAM_CHAT_ID` не совпадает с чатом, куда бот реально может писать (чужой user id, id группы без бота, личный id вместо `-100…` канала). Сверьте id из шага 4 с значением в env.
 
 Add to `~/.config/whoop/env` or `.whoop/env` (never commit):
 
